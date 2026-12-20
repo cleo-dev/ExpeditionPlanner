@@ -3,22 +3,34 @@ name: Compiler le plugin
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-2022
-    steps:
-      - uses: actions/checkout@v7
 
-      - name: Compiler
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        run: msbuild ExpeditionPlanner.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+
+      - name: Package ExpeditionPlanner.zip
         shell: pwsh
         run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $msbuild = & $vswhere -latest -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-          # Le projet vise v145 (VS 2026) ; cette machine fournit v143 (VS 2022), compatible.
-          & $msbuild ExpeditionPlanner.sln /m /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
+          New-Item -ItemType Directory -Force -Path "pkg/Plugins/ExpeditionPlanner" | Out-Null
+          Copy-Item "x64/Release/Plugins/ExpeditionPlanner/ExpeditionPlanner.dll" "pkg/Plugins/ExpeditionPlanner/ExpeditionPlanner.dll"
+          tar -a -cf ExpeditionPlanner.zip -C pkg Plugins
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ExpeditionPlanner
-          path: x64/Release/Plugins/ExpeditionPlanner/ExpeditionPlanner.dll
-          if-no-files-found: error
+      - name: Publish Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v1.3.2-fork.${{ github.run_number }}"
+          gh release create $tag ExpeditionPlanner.zip --title "ExpeditionPlanner $tag" --latest --notes "Build automatico via GitHub Actions"
