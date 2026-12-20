@@ -32,5 +32,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v1.3.2-fork.${{ github.run_number }}"
+          $patch = 100 + [int]"${{ github.run_number }}"
+          $tag = "v1.3.$patch"
           gh release create $tag ExpeditionPlanner.zip --title "ExpeditionPlanner $tag" --latest --notes "Build automatico via GitHub Actions"
